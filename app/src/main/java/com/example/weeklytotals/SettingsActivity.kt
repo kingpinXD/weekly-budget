@@ -8,17 +8,14 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Spinner
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.weeklytotals.data.AppDatabase
 import com.example.weeklytotals.data.BudgetPreferences
-import com.example.weeklytotals.data.FirebaseSyncManager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.switchmaterial.SwitchMaterial
-import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,12 +34,6 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.textViewVersion).text = "v${BuildConfig.VERSION_NAME}"
 
         val budgetPreferences = BudgetPreferences(this)
-
-        val textViewCurrentBudget = findViewById<TextView>(R.id.textViewCurrentBudget)
-        val editTextNewBudget = findViewById<TextInputEditText>(R.id.editTextNewBudget)
-        val buttonUpdateBudget = findViewById<MaterialButton>(R.id.buttonUpdateBudget)
-
-        textViewCurrentBudget.text = String.format("Current budget: $%.2f CAD", budgetPreferences.getBudget())
 
         val buttonHistory = findViewById<MaterialButton>(R.id.buttonHistory)
         buttonHistory.setOnClickListener {
@@ -93,31 +84,16 @@ class SettingsActivity : AppCompatActivity() {
 
         // Currency spinner
         val spinnerCurrency = findViewById<Spinner>(R.id.spinnerInputCurrency)
-        val currencies = arrayOf(getString(R.string.currency_cad), getString(R.string.currency_inr))
-        val currencyAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, currencies)
+        val currencyCodes = BudgetPreferences.CURRENCY_RATES.keys.toList()
+        val currencyAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, currencyCodes)
         currencyAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spinnerCurrency.adapter = currencyAdapter
-        spinnerCurrency.setSelection(if (budgetPreferences.getInputCurrency() == "INR") 1 else 0)
+        spinnerCurrency.setSelection(currencyCodes.indexOf(budgetPreferences.getInputCurrency()).coerceAtLeast(0))
         spinnerCurrency.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                budgetPreferences.setInputCurrency(if (position == 1) "INR" else "CAD")
+                budgetPreferences.setInputCurrency(currencyCodes[position])
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-
-        buttonUpdateBudget.setOnClickListener {
-            val text = editTextNewBudget.text?.toString()?.trim() ?: ""
-            val amount = text.toDoubleOrNull()
-
-            if (amount == null || amount <= 0) {
-                Toast.makeText(this, R.string.budget_update_error, Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-
-            budgetPreferences.setPendingBudget(amount)
-            FirebaseSyncManager.getInstance(this).pushBudget(amount, true)
-            Toast.makeText(this, R.string.budget_updated_message, Toast.LENGTH_SHORT).show()
-            editTextNewBudget.text?.clear()
         }
 
     }

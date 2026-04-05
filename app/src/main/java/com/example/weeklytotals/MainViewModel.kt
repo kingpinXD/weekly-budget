@@ -12,6 +12,7 @@ import com.example.weeklytotals.data.CategoryEntity
 import com.example.weeklytotals.data.Transaction
 import com.example.weeklytotals.data.FirebaseSyncManager
 import com.example.weeklytotals.data.TransactionDao
+import com.example.weeklytotals.data.UserRole
 import com.example.weeklytotals.data.WeekCalculator
 import com.example.weeklytotals.data.WeeklySavings
 import com.example.weeklytotals.data.WeeklySavingsDao
@@ -78,27 +79,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun checkWeekRollover() {
         viewModelScope.launch(Dispatchers.IO) {
-            // Wait for Firebase transaction sync so we calculate from up-to-date data.
+            // Auto-heal any duplicate transactions from prior sync bugs
+            val removed = dao.deduplicateByCreatedAt()
+            if (removed > 0) {
+                Log.d("MainViewModel", "Removed $removed duplicate transactions")
+            }
+
+            // Wait for Firebase transaction + savings sync so we calculate from up-to-date data.
             // Timeout after 5s to avoid hanging if offline.
             withTimeoutOrNull(5000L) {
                 syncManager.initialTransactionSyncComplete.await()
             }
-
-            // Run one-time bootstrap to backfill per-week savings from historical transactions
-            bootstrapHistoricalSavings()
+            withTimeoutOrNull(5000L) {
+                syncManager.initialSavingsSyncComplete.await()
+            }
 
             val previousWeekStart = weekCalculator.getPreviousWeekStart(weekStartDate)
             val previousTotal = getPreviousWeekTotal(previousWeekStart)
-            // Read budget BEFORE applying pending change so savings/overage
-            // are calculated against the budget that was active last week.
-            val previousBudget = budget
-
-            // Apply any pending budget change (takes effect for the new week)
-            budgetPreferences.applyPendingBudget()
 
             // Carry over previous week's overage as an adjustment
-            if (previousTotal > previousBudget) {
-                val overage = previousTotal - previousBudget
+            if (previousTotal > budget) {
+                val overage = previousTotal - budget
                 val adjustment = Transaction(
                     weekStartDate = weekStartDate,
                     category = "ADJUSTMENT",
@@ -111,34 +112,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            // Accumulate savings: per-week row acts as the boolean guard
-            if (weeklySavingsDao.getSavingsForWeek(previousWeekStart) == null) {
-                val savingsAmount = if (previousTotal > 0 && previousTotal < previousBudget) {
-                    previousBudget - previousTotal
-                } else {
-                    0.0 // over budget or zero spending — still insert to mark as processed
-                }
-                val record = WeeklySavings(weekStartDate = previousWeekStart, amount = savingsAmount)
-                weeklySavingsDao.upsert(record)
-                syncManager.pushSavings(record)
+            // Only the savings owner recalculates and pushes savings.
+            // The other phone reads savings from Firebase via the listener.
+            if (UserRole.isAdmin()) {
+                recalculateAllSavings()
             }
         }
     }
 
-    /**
-     * One-time backfill: creates WeeklySavings rows for all historical weeks
-     * that have transactions but no savings record yet.
-     */
-    private suspend fun bootstrapHistoricalSavings() {
-        if (budgetPreferences.isSavingsBootstrapDone()) return
-
+    private suspend fun recalculateAllSavings() {
         val allTransactions = getAllLocalTransactions()
-        if (allTransactions.isEmpty()) {
-            budgetPreferences.setSavingsBootstrapDone()
-            return
-        }
 
-        val currentBudget = budget
         // Group by weekStartDate, excluding the current week
         val weekTotals = allTransactions
             .filter { it.weekStartDate != weekStartDate }
@@ -146,20 +130,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .mapValues { (_, txns) -> txns.sumOf { it.amount } }
 
         for ((week, total) in weekTotals) {
-            if (weeklySavingsDao.getSavingsForWeek(week) == null) {
-                val savingsAmount = if (total > 0 && total < currentBudget) {
-                    currentBudget - total
-                } else {
-                    0.0
-                }
+            val savingsAmount = if (total > 0 && total < budget) {
+                budget - total
+            } else {
+                0.0
+            }
+
+            val existing = weeklySavingsDao.getSavingsForWeek(week)
+            if (existing == null || existing.amount != savingsAmount) {
                 val record = WeeklySavings(weekStartDate = week, amount = savingsAmount)
                 weeklySavingsDao.upsert(record)
                 syncManager.pushSavings(record)
+                Log.d("MainViewModel", "Savings updated for $week: $savingsAmount (was ${existing?.amount})")
             }
         }
-
-        budgetPreferences.setSavingsBootstrapDone()
-        Log.d("MainViewModel", "Savings bootstrap complete: ${weekTotals.size} weeks processed")
     }
 
     private fun getAllLocalTransactions(): List<Transaction> {

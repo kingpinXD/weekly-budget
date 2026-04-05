@@ -6,40 +6,7 @@ class BudgetPreferences(context: Context) {
 
     private val prefs = context.getSharedPreferences("weekly_totals_prefs", Context.MODE_PRIVATE)
 
-    fun getBudget(): Double {
-        return Double.fromBits(prefs.getLong(KEY_BUDGET, (0.0).toRawBits()))
-    }
-
-    fun setBudget(amount: Double) {
-        prefs.edit()
-            .putLong(KEY_BUDGET, amount.toRawBits())
-            .putBoolean(KEY_IS_BUDGET_SET, true)
-            .apply()
-    }
-
-    fun getPendingBudget(): Double? {
-        if (!prefs.contains(KEY_PENDING_BUDGET)) return null
-        return Double.fromBits(prefs.getLong(KEY_PENDING_BUDGET, 0L))
-    }
-
-    fun setPendingBudget(amount: Double) {
-        prefs.edit()
-            .putLong(KEY_PENDING_BUDGET, amount.toRawBits())
-            .apply()
-    }
-
-    fun applyPendingBudget() {
-        val pending = getPendingBudget() ?: return
-        prefs.edit()
-            .putLong(KEY_BUDGET, pending.toRawBits())
-            .putBoolean(KEY_IS_BUDGET_SET, true)
-            .remove(KEY_PENDING_BUDGET)
-            .apply()
-    }
-
-    fun isBudgetSet(): Boolean {
-        return prefs.getBoolean(KEY_IS_BUDGET_SET, false)
-    }
+    fun getBudget(): Double = FIXED_BUDGET
 
     fun isAutoTransactionsEnabled(): Boolean {
         return prefs.getBoolean(KEY_AUTO_TRANSACTIONS, true)
@@ -103,7 +70,8 @@ class BudgetPreferences(context: Context) {
     }
 
     fun convertToCad(amount: Double): Double {
-        return if (getInputCurrency() == "INR") amount / INR_TO_CAD_RATE else amount
+        val rate = CURRENCY_RATES[getInputCurrency()] ?: return amount
+        return amount / rate
     }
 
     fun clearAll() {
@@ -111,15 +79,18 @@ class BudgetPreferences(context: Context) {
     }
 
     companion object {
-        private const val KEY_BUDGET = "budget"
-        private const val KEY_PENDING_BUDGET = "pending_budget"
-        private const val KEY_IS_BUDGET_SET = "is_budget_set"
+        const val FIXED_BUDGET = 650.0
         private const val KEY_AUTO_TRANSACTIONS = "auto_transactions_enabled"
         private const val KEY_TOTAL_SAVINGS = "total_savings"
         private const val KEY_LAST_SAVINGS_WEEK = "last_savings_processed_week"
         private const val KEY_SAVINGS_BOOTSTRAP_DONE = "savings_bootstrap_done"
         private const val KEY_MONITORED_APPS = "monitored_app_packages"
         private const val KEY_INPUT_CURRENCY = "input_currency"
-        const val INR_TO_CAD_RATE = 61.5
+        val CURRENCY_RATES = mapOf(
+            "CAD" to 1.0,
+            "INR" to 61.5,
+            "HKD" to 5.65,
+            "CNY" to 5.20
+        )
     }
 }

@@ -55,6 +55,12 @@ interface TransactionDao {
     @Query("SELECT DISTINCT substr(weekStartDate, 1, 4) as year FROM transactions ORDER BY year DESC")
     suspend fun getDistinctYears(): List<String>
 
+    @Query("SELECT COUNT(*) FROM transactions WHERE createdAt = :createdAt")
+    suspend fun countByCreatedAt(createdAt: Long): Int
+
+    @Query("DELETE FROM transactions WHERE id NOT IN (SELECT MIN(id) FROM transactions GROUP BY createdAt)")
+    suspend fun deduplicateByCreatedAt(): Int
+
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 }

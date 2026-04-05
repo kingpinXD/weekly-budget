@@ -10,6 +10,7 @@ import com.example.weeklytotals.data.AppDatabase
 import com.example.weeklytotals.data.BudgetPreferences
 import com.example.weeklytotals.data.CategoryEntity
 import com.example.weeklytotals.data.Transaction
+import com.example.weeklytotals.data.UserRole
 import com.example.weeklytotals.data.WeekCalculator
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
@@ -44,6 +45,10 @@ class TransactionPromptActivity : AppCompatActivity() {
         editTextAmount.setText(String.format("%.2f", amount))
         editTextAmount.selectAll()
 
+        if (!UserRole.isAdmin()) {
+            editTextDetails.hint = "Details (required)"
+        }
+
         // Load categories from DB
         val db = AppDatabase.getInstance(this)
         CoroutineScope(Dispatchers.IO).launch {
@@ -76,12 +81,17 @@ class TransactionPromptActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            val details = editTextDetails?.text?.toString()?.trim()?.takeIf { it.isNotBlank() }
+            if (!UserRole.isAdmin() && details == null) {
+                Toast.makeText(this, "Cheeku add details for this transaction", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
             val cadAmount = budgetPreferences.convertToCad(parsedAmount)
             val selectedCategory = userCategories[spinnerCategory.selectedItemPosition]
             val weekCalculator = WeekCalculator()
             val isRefund = selectedCategory.name == "REFUND"
             val effectiveAmount = if (isRefund) -cadAmount else cadAmount
-            val details = editTextDetails?.text?.toString()?.trim()?.takeIf { it.isNotBlank() }
             val transaction = Transaction(
                 weekStartDate = weekCalculator.getCurrentWeekStart(),
                 category = selectedCategory.name,

@@ -10,6 +10,8 @@ import com.google.firebase.database.ValueEventListener
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.launch
 
 class FirebaseSyncManager(context: Context) {
@@ -18,15 +20,12 @@ class FirebaseSyncManager(context: Context) {
     private val rootRef: DatabaseReference = db.getReference("weekly_totals")
     private val transactionsRef: DatabaseReference = rootRef.child("transactions")
     private val categoriesRef: DatabaseReference = rootRef.child("categories")
-    private val budgetRef: DatabaseReference = rootRef.child("budget")
     private val savingsRef: DatabaseReference = rootRef.child("savings")
 
     private val appDb = AppDatabase.getInstance(context)
     private val transactionDao = appDb.transactionDao()
     private val categoryDao = appDb.categoryDao()
     private val weeklySavingsDao = appDb.weeklySavingsDao()
-    private val budgetPreferences = BudgetPreferences(context)
-
     private val scope = CoroutineScope(Dispatchers.IO)
 
     // Flags to prevent infinite sync loops.
@@ -39,8 +38,56 @@ class FirebaseSyncManager(context: Context) {
     @Volatile
     private var suppressSavingsSync = false
 
+    private val transactionSyncChannel = Channel<DataSnapshot>(Channel.CONFLATED)
+    private val categorySyncChannel = Channel<DataSnapshot>(Channel.CONFLATED)
+    private val savingsSyncChannel = Channel<DataSnapshot>(Channel.CONFLATED)
+
     /** Completes after the first onDataChange from the transaction listener. */
     val initialTransactionSyncComplete = CompletableDeferred<Unit>()
+
+    /** Completes after the first onDataChange from the savings listener. */
+    val initialSavingsSyncComplete = CompletableDeferred<Unit>()
+
+    init {
+        // Process transaction snapshots serially — prevents duplicate inserts
+        // from concurrent coroutines seeing stale WAL snapshots.
+        scope.launch {
+            transactionSyncChannel.consumeEach { snapshot ->
+                suppressTransactionSync = true
+                try {
+                    syncTransactionsFromFirebase(snapshot)
+                } finally {
+                    suppressTransactionSync = false
+                    initialTransactionSyncComplete.complete(Unit)
+                }
+            }
+        }
+        scope.launch {
+            categorySyncChannel.consumeEach { snapshot ->
+                suppressCategorySync = true
+                try {
+                    syncCategoriesFromFirebase(snapshot)
+                } finally {
+                    suppressCategorySync = false
+                }
+            }
+        }
+        scope.launch {
+            savingsSyncChannel.consumeEach { snapshot ->
+                if (UserRole.isAdmin()) {
+                    initialSavingsSyncComplete.complete(Unit)
+                    return@consumeEach
+                }
+                suppressSavingsSync = true
+                try {
+                    syncSavingsFromFirebase(snapshot)
+                } finally {
+                    suppressSavingsSync = false
+                    initialSavingsSyncComplete.complete(Unit)
+                }
+            }
+        }
+    }
 
     companion object {
         private const val TAG = "FirebaseSyncManager"
@@ -84,15 +131,7 @@ class FirebaseSyncManager(context: Context) {
     fun startTransactionListener() {
         transactionsRef.addValueEventListener(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                scope.launch {
-                    suppressTransactionSync = true
-                    try {
-                        syncTransactionsFromFirebase(snapshot)
-                    } finally {
-                        suppressTransactionSync = false
-                        initialTransactionSyncComplete.complete(Unit)
-                    }
-                }
+                transactionSyncChannel.trySend(snapshot)
             }
 
             override fun onCancelled(error: DatabaseError) {
@@ -157,16 +196,18 @@ class FirebaseSyncManager(context: Context) {
                         )
                     }
                 } else {
-                    transactionDao.insert(
-                        Transaction(
-                            weekStartDate = weekStartDate,
-                            category = category,
-                            amount = amount,
-                            isAdjustment = isAdjustment,
-                            createdAt = createdAt,
-                            details = details
+                    if (transactionDao.countByCreatedAt(createdAt) == 0) {
+                        transactionDao.insert(
+                            Transaction(
+                                weekStartDate = weekStartDate,
+                                category = category,
+                                amount = amount,
+                                isAdjustment = isAdjustment,
+                                createdAt = createdAt,
+                                details = details
+                            )
                         )
-                    )
+                    }
                 }
             } else if (local.weekStartDate != weekStartDate ||
                 local.category != category ||
@@ -253,14 +294,7 @@ class FirebaseSyncManager(context: Context) {
     fun startCategoryListener() {
         categoriesRef.addValueEventListener(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                scope.launch {
-                    suppressCategorySync = true
-                    try {
-                        syncCategoriesFromFirebase(snapshot)
-                    } finally {
-                        suppressCategorySync = false
-                    }
-                }
+                categorySyncChannel.trySend(snapshot)
             }
 
             override fun onCancelled(error: DatabaseError) {
@@ -330,6 +364,7 @@ class FirebaseSyncManager(context: Context) {
 
     fun pushSavings(savings: WeeklySavings) {
         if (suppressSavingsSync) return
+        if (!UserRole.isAdmin()) return
         savingsRef.child(savings.weekStartDate).setValue(savings.amount)
             .addOnFailureListener { e -> Log.e(TAG, "Failed to push savings", e) }
     }
@@ -342,18 +377,12 @@ class FirebaseSyncManager(context: Context) {
     fun startSavingsListener() {
         savingsRef.addValueEventListener(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                scope.launch {
-                    suppressSavingsSync = true
-                    try {
-                        syncSavingsFromFirebase(snapshot)
-                    } finally {
-                        suppressSavingsSync = false
-                    }
-                }
+                savingsSyncChannel.trySend(snapshot)
             }
 
             override fun onCancelled(error: DatabaseError) {
                 Log.e(TAG, "Savings listener cancelled", error.toException())
+                initialSavingsSyncComplete.complete(Unit)
             }
         })
     }
@@ -393,38 +422,6 @@ class FirebaseSyncManager(context: Context) {
         }
     }
 
-    // ── Budget sync ─────────────────────────────────────────────────────
-
-    fun pushBudget(amount: Double, isSet: Boolean) {
-        val data = mapOf(
-            "amount" to amount,
-            "isSet" to isSet
-        )
-        budgetRef.setValue(data)
-            .addOnFailureListener { e -> Log.e(TAG, "Failed to push budget", e) }
-    }
-
-    fun startBudgetListener() {
-        budgetRef.addValueEventListener(object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                val amount = snapshot.child("amount").value?.let { toDouble(it) } ?: return
-                val isSet = snapshot.child("isSet").value as? Boolean ?: return
-
-                if (isSet) {
-                    val currentBudget = budgetPreferences.getBudget()
-                    val currentIsSet = budgetPreferences.isBudgetSet()
-                    if (currentBudget != amount || !currentIsSet) {
-                        budgetPreferences.setBudget(amount)
-                    }
-                }
-            }
-
-            override fun onCancelled(error: DatabaseError) {
-                Log.e(TAG, "Budget listener cancelled", error.toException())
-            }
-        })
-    }
-
     // ── Initial upload ──────────────────────────────────────────────────
 
     /**
@@ -445,11 +442,6 @@ class FirebaseSyncManager(context: Context) {
                 pushCategory(c)
             }
 
-            // Push budget
-            if (budgetPreferences.isBudgetSet()) {
-                pushBudget(budgetPreferences.getBudget(), true)
-            }
-
             // Push all local savings
             val savings = weeklySavingsDao.getAllSavingsSync()
             for (s in savings) {
@@ -464,7 +456,6 @@ class FirebaseSyncManager(context: Context) {
         pushAllLocalData()
         startTransactionListener()
         startCategoryListener()
-        startBudgetListener()
         startSavingsListener()
     }
 

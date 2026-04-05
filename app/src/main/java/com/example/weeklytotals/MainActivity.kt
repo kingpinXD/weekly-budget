@@ -21,9 +21,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.weeklytotals.data.BudgetPreferences
 import com.example.weeklytotals.data.CategoryEntity
 import com.example.weeklytotals.data.Transaction
+import com.example.weeklytotals.data.UserRole
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
-import com.google.firebase.database.FirebaseDatabase
 
 class MainActivity : AppCompatActivity() {
 
@@ -45,42 +45,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Redirect to budget setup if budget is not set locally
-        if (!BudgetPreferences(this).isBudgetSet()) {
-            // Check Firebase first — another user may have already set the budget
-            checkFirebaseBudget()
-            return
-        }
-
         initMainScreen()
-    }
-
-    private fun checkFirebaseBudget() {
-        val budgetRef = FirebaseDatabase.getInstance().getReference("weekly_totals/budget")
-        budgetRef.get().addOnSuccessListener { snapshot ->
-            val amount = snapshot.child("amount").value?.let {
-                when (it) {
-                    is Double -> it
-                    is Long -> it.toDouble()
-                    else -> null
-                }
-            }
-            val isSet = snapshot.child("isSet").value as? Boolean ?: false
-
-            if (amount != null && isSet && amount > 0) {
-                // Budget exists in Firebase — save locally and proceed
-                BudgetPreferences(this).setBudget(amount)
-                initMainScreen()
-            } else {
-                // No budget anywhere — go to setup
-                startActivity(Intent(this, BudgetSetupActivity::class.java))
-                finish()
-            }
-        }.addOnFailureListener {
-            // Network error — fall back to setup screen
-            startActivity(Intent(this, BudgetSetupActivity::class.java))
-            finish()
-        }
     }
 
     private fun initMainScreen() {
@@ -99,6 +64,10 @@ class MainActivity : AppCompatActivity() {
         val budgetPreferences = BudgetPreferences(this)
         val currency = budgetPreferences.getInputCurrency()
         editTextAmount.hint = "Amount ($currency)"
+
+        if (!UserRole.isAdmin()) {
+            editTextDetails.hint = "Details (required)"
+        }
 
         // Header
         textViewWeekName.text = viewModel.weekName
@@ -154,9 +123,14 @@ class MainActivity : AppCompatActivity() {
 
             if (userCategories.isEmpty()) return@setOnClickListener
 
+            val details = editTextDetails.text.toString().trim().takeIf { it.isNotBlank() }
+            if (!UserRole.isAdmin() && details == null) {
+                Toast.makeText(this, "Cheeku add details for this transaction", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
             val cadAmount = budgetPreferences.convertToCad(amount)
             val selectedCategory = userCategories[spinnerCategory.selectedItemPosition]
-            val details = editTextDetails.text.toString().trim().takeIf { it.isNotBlank() }
             viewModel.addTransaction(selectedCategory.name, cadAmount, details)
             editTextAmount.text.clear()
             editTextDetails.text.clear()
@@ -217,7 +191,7 @@ class MainActivity : AppCompatActivity() {
 
         val editDetails = EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_TEXT
-            hint = "Details (optional)"
+            hint = if (UserRole.isAdmin()) "Details (optional)" else "Details (required)"
             setText(transaction.details ?: "")
         }
 
@@ -252,6 +226,10 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(R.string.save) { _, _ ->
                 val rawAmount = editText.text.toString().trim().toDoubleOrNull()
                 val newDetails = editDetails.text.toString().trim().takeIf { it.isNotBlank() }
+                if (!UserRole.isAdmin() && newDetails == null) {
+                    Toast.makeText(this, "Cheeku add details for this transaction", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
                 if (rawAmount != null && rawAmount > 0) {
                     val newAmount = BudgetPreferences(this).convertToCad(rawAmount)
                     if (transaction.isAdjustment) {
