@@ -96,6 +96,8 @@
     <string name="currency_label">Input Currency</string>
     <string name="currency_cad">CAD</string>
     <string name="currency_inr">INR</string>
+    <string name="currency_hkd">HKD</string>
+    <string name="currency_cny">CNY</string>
 
     <!-- Bottom Nav -->
     <string name="nav_weekly">Weekly</string>
