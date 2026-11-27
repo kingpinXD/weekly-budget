@@ -22,7 +22,6 @@
         android:layout_marginTop="12dp"
         android:text="@string/add_category_button"
         android:textSize="15sp"
-        style="@style/AppButtonSecondary"
-        app:cornerRadius="14dp" />
+        style="@style/AppButtonSecondary" />
 
 </LinearLayout>

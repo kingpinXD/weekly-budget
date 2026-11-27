@@ -15,9 +15,7 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="3dp"
-            app:cardBackgroundColor="@color/surface"
+            style="@style/AppCard.Grouped"
             android:layout_marginBottom="12dp">
 
             <LinearLayout
@@ -57,9 +55,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="12dp"
-                    android:background="@drawable/rounded_input_bg"
+                    android:background="@drawable/spinner_bg"
                     android:paddingStart="12dp"
-                    android:paddingEnd="12dp" />
+                    android:paddingEnd="40dp" />
 
             </LinearLayout>
 
@@ -69,9 +67,7 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="3dp"
-            app:cardBackgroundColor="@color/surface"
+            style="@style/AppCard.Grouped"
             android:layout_marginBottom="12dp">
 
             <LinearLayout
@@ -91,8 +87,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
+                    android:textAppearance="@style/TextAppearance.App.Title"
                     android:textColor="@color/primary" />
 
             </LinearLayout>
@@ -103,9 +98,7 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="3dp"
-            app:cardBackgroundColor="@color/surface">
+            style="@style/AppCard.Grouped">
 
             <LinearLayout
                 android:id="@+id/layoutCategoryList"

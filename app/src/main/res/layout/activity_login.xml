@@ -35,8 +35,7 @@
         android:textSize="16sp"
         android:background="@drawable/google_signin_bg"
         app:backgroundTint="@null"
-        app:cornerRadius="28dp"
-        app:icon="@android:drawable/ic_menu_agenda"
+        app:icon="@drawable/ic_login"
         app:iconGravity="textStart"
         app:iconTint="@color/primary" />
 

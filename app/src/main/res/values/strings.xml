@@ -50,6 +50,18 @@
     <string name="history_year">Year</string>
     <string name="history_no_data">No spending data for this period</string>
 
+    <!-- Past weeks -->
+    <string name="past_weeks_button">Past weeks</string>
+    <string name="past_weeks_title">Past Weeks</string>
+    <string name="past_weeks_total_format">$%1$.2f / $%2$.2f CAD</string>
+    <string name="past_weeks_saved_format">Saved $%.2f</string>
+    <string name="past_weeks_over_format">Over by $%.2f</string>
+    <string name="past_weeks_carried_in_format">Carried in $%.2f</string>
+    <string name="past_weeks_carried_out_format">Carried into next week: $%.2f</string>
+    <string name="past_weeks_categories">By category</string>
+    <string name="past_weeks_entries">Entries</string>
+    <string name="past_weeks_no_entries">No entries this week</string>
+
     <!-- Manage Categories -->
     <string name="manage_categories_title">Manage Categories</string>
     <string name="manage_categories_button">Manage Categories</string>
@@ -65,32 +77,11 @@
     <string name="category_already_exists">A category with that name already exists</string>
     <string name="no_colors_available">All preset colors are in use</string>
 
-    <!-- Auto Transactions (SMS + Notifications) -->
-    <string name="auto_transactions_section_title">Auto Transactions</string>
-    <string name="auto_transactions_toggle">Auto detect transactions</string>
-    <string name="auto_transactions_description">When enabled, bank SMS messages and app notifications will trigger a popup to quickly add the transaction to your budget.</string>
-    <string name="manage_monitored_apps_button">Manage Monitored Apps</string>
-    <string name="monitored_apps_title">Monitored Apps</string>
-    <string name="monitored_apps_description">Select apps whose notifications should be checked for transactions.</string>
-    <string name="app_icon_description">App icon</string>
-    <string name="notification_access_required">Notification access not granted</string>
-    <string name="notification_access_title">Notification Access Required</string>
-    <string name="notification_access_message">To detect transactions from app notifications, please grant notification access in system settings.</string>
-    <string name="open_settings">Open Settings</string>
-    <string name="search_apps_hint">Search apps</string>
-
     <!-- Savings -->
     <string name="savings_button">Savings</string>
     <string name="savings_title">Total Savings</string>
     <string name="savings_amount_format">$%.2f CAD</string>
     <string name="savings_description">Accumulated from leftover budget at the end of each week.</string>
-    <string name="transaction_detected_title">Transaction Detected</string>
-    <string name="prompt_category_label">Category</string>
-    <string name="prompt_add">Add</string>
-    <string name="prompt_dismiss">Dismiss</string>
-    <string name="prompt_added">$%.2f added to budget</string>
-    <string name="prompt_no_categories">No categories available</string>
-    <string name="sms_permission_required">SMS permission is required for auto transaction detection</string>
 
     <!-- Currency -->
     <string name="currency_label">Input Currency</string>

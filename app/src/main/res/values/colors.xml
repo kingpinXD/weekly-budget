@@ -21,6 +21,11 @@
     <color name="textSecondary">#6B6B8D</color>
     <color name="textOnDark">#FFFFFF</color>
     <color name="textOnDarkSecondary">#D0CEF5</color>
+    <color name="textMuted">#666666</color>
+    <color name="textRow">#212121</color>
+
+    <!-- 1dp card outline: textPrimary at 8% -->
+    <color name="hairline">#141A1A2E</color>
 
     <!-- Header gradient -->
     <color name="gradientStart">#6C63FF</color>
@@ -30,4 +35,11 @@
     <color name="success">#4CD964</color>
     <color name="warning">#FFB74D</color>
     <color name="error">#FF5252</color>
+
+    <!-- Entry amounts and badges -->
+    <color name="positive">#4CAF50</color>
+    <color name="negative">#F44336</color>
+    <color name="refund">#009688</color>
+    <color name="adjustment">#FF6600</color>
+    <color name="badgeOther">#607D8B</color>
 </resources>

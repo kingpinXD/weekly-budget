@@ -16,9 +16,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="2dp"
-            app:cardBackgroundColor="@color/surface">
+            style="@style/AppCard.Grouped">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -30,9 +28,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/split_categories_section"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/textSecondary"
+                    android:textAppearance="@style/TextAppearance.App.Section"
                     android:layout_marginBottom="8dp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -51,9 +47,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="2dp"
-            app:cardBackgroundColor="@color/surface">
+            style="@style/AppCard.Grouped">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -65,9 +59,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/split_settlement_history"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/textSecondary"
+                    android:textAppearance="@style/TextAppearance.App.Section"
                     android:layout_marginBottom="8dp" />
 
                 <LinearLayout

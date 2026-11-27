@@ -1,7 +1,6 @@
 package com.example.weeklytotals
 
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
@@ -10,7 +9,9 @@ import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.example.weeklytotals.data.SplitBalance
 import com.example.weeklytotals.data.SplitEntry
+import com.example.weeklytotals.util.EntryTime
 
 class SplitAdapter(
     private val onItemClick: (SplitEntry) -> Unit,
@@ -32,6 +33,7 @@ class SplitAdapter(
         val colorDot: View = itemView.findViewById(R.id.viewColorDot)
         val textCategory: TextView = itemView.findViewById(R.id.textViewCategory)
         val textComment: TextView = itemView.findViewById(R.id.textViewComment)
+        val textTime: TextView = itemView.findViewById(R.id.textViewTime)
         val textAmount: TextView = itemView.findViewById(R.id.textViewAmount)
         val textBadge: TextView = itemView.findViewById(R.id.textViewBadge)
     }
@@ -44,13 +46,14 @@ class SplitAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val entry = getItem(position)
+        val context = holder.itemView.context
 
         // Category name
         holder.textCategory.text = categoryDisplayNames[entry.category] ?: entry.category
-        holder.textCategory.setTypeface(null, Typeface.BOLD)
 
         // Comment
         holder.textComment.text = entry.comment
+        holder.textTime.text = EntryTime.format(context, entry.createdAt)
 
         // Color dot
         val colorHex = categoryColors[entry.category]
@@ -62,68 +65,30 @@ class SplitAdapter(
         holder.colorDot.background = dotDrawable
 
         // Amount with sign based on perspective
-        val isMine = entry.createdByEmail == userEmail
-        val displayAmount: String
-        val amountColor: Int
-
-        when (entry.splitType) {
-            SplitEntry.TYPE_EQUAL -> {
-                val half = entry.amount / 2.0
-                if (isMine) {
-                    displayAmount = String.format("+$%.2f", half)
-                    amountColor = Color.parseColor("#4CAF50")
-                } else {
-                    displayAmount = String.format("-$%.2f", half)
-                    amountColor = Color.parseColor("#F44336")
-                }
+        val effect = SplitBalance.effect(entry, userEmail)
+        val displayAmount = String.format(if (effect < 0) "-$%.2f" else "+$%.2f", Math.abs(effect))
+        val amountColor = context.getColor(
+            when {
+                entry.splitType == SplitEntry.TYPE_SETTLEMENT -> R.color.refund
+                effect < 0 -> R.color.negative
+                else -> R.color.positive
             }
-            SplitEntry.TYPE_I_OWE -> {
-                if (isMine) {
-                    displayAmount = String.format("-$%.2f", entry.amount)
-                    amountColor = Color.parseColor("#F44336")
-                } else {
-                    displayAmount = String.format("+$%.2f", entry.amount)
-                    amountColor = Color.parseColor("#4CAF50")
-                }
-            }
-            SplitEntry.TYPE_THEY_OWE -> {
-                if (isMine) {
-                    displayAmount = String.format("+$%.2f", entry.amount)
-                    amountColor = Color.parseColor("#4CAF50")
-                } else {
-                    displayAmount = String.format("-$%.2f", entry.amount)
-                    amountColor = Color.parseColor("#F44336")
-                }
-            }
-            SplitEntry.TYPE_SETTLEMENT -> {
-                if (isMine) {
-                    displayAmount = String.format("+$%.2f", entry.amount)
-                    amountColor = Color.parseColor("#009688")
-                } else {
-                    displayAmount = String.format("-$%.2f", entry.amount)
-                    amountColor = Color.parseColor("#009688")
-                }
-            }
-            else -> {
-                displayAmount = String.format("$%.2f", entry.amount)
-                amountColor = Color.parseColor("#212121")
-            }
-        }
+        )
         holder.textAmount.text = displayAmount
         holder.textAmount.setTextColor(amountColor)
 
         // Badge
         val (badgeText, badgeColor) = when (entry.splitType) {
-            SplitEntry.TYPE_EQUAL -> "EQUAL" to "#6C63FF"
-            SplitEntry.TYPE_I_OWE -> "I OWE" to "#F44336"
-            SplitEntry.TYPE_THEY_OWE -> "THEY OWE" to "#4CAF50"
-            SplitEntry.TYPE_SETTLEMENT -> "SETTLE" to "#009688"
-            else -> entry.splitType to "#607D8B"
+            SplitEntry.TYPE_EQUAL -> "EQUAL" to R.color.primary
+            SplitEntry.TYPE_I_OWE -> "I OWE" to R.color.negative
+            SplitEntry.TYPE_THEY_OWE -> "THEY OWE" to R.color.positive
+            SplitEntry.TYPE_SETTLEMENT -> "SETTLE" to R.color.refund
+            else -> entry.splitType to R.color.badgeOther
         }
         holder.textBadge.text = badgeText
         val badgeDrawable = GradientDrawable().apply {
-            cornerRadius = 8f * holder.itemView.resources.displayMetrics.density
-            setColor(Color.parseColor(badgeColor))
+            cornerRadius = 100f * holder.itemView.resources.displayMetrics.density
+            setColor(context.getColor(badgeColor))
         }
         holder.textBadge.background = badgeDrawable
 

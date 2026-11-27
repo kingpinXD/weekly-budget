@@ -11,9 +11,11 @@ import com.example.weeklytotals.data.CategoryDao
 import com.example.weeklytotals.data.CategoryEntity
 import com.example.weeklytotals.data.Transaction
 import com.example.weeklytotals.data.FirebaseSyncManager
+import com.example.weeklytotals.data.Rollover
 import com.example.weeklytotals.data.TransactionDao
 import com.example.weeklytotals.data.UserRole
 import com.example.weeklytotals.data.WeekCalculator
+import com.example.weeklytotals.data.WeekSummary
 import com.example.weeklytotals.data.WeeklySavings
 import com.example.weeklytotals.data.WeeklySavingsDao
 import kotlinx.coroutines.Dispatchers
@@ -97,18 +99,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val previousWeekStart = weekCalculator.getPreviousWeekStart(weekStartDate)
             val previousTotal = getPreviousWeekTotal(previousWeekStart)
 
-            // Carry over previous week's overage as an adjustment
-            if (previousTotal > budget) {
-                val overage = previousTotal - budget
-                val adjustment = Transaction(
-                    weekStartDate = weekStartDate,
-                    category = "ADJUSTMENT",
-                    amount = overage,
-                    isAdjustment = true
-                )
-                val id = dao.insertAdjustmentIfNotExists(adjustment)
-                if (id != -1L) {
-                    syncManager.pushTransaction(adjustment)
+            // Carry over previous week's overage. Firebase decides which phone creates it;
+            // the wait for the server must not hold up the savings recalculation below.
+            val adjustment = Rollover.adjustment(weekStartDate, previousTotal, budget)
+            if (adjustment != null && !dao.hasAdjustmentForWeek(weekStartDate)) {
+                launch {
+                    if (syncManager.createAdjustmentIfAbsent(adjustment)) {
+                        dao.insertAdjustmentIfNotExists(adjustment)
+                    }
                 }
             }
 
@@ -130,11 +128,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .mapValues { (_, txns) -> txns.sumOf { it.amount } }
 
         for ((week, total) in weekTotals) {
-            val savingsAmount = if (total > 0 && total < budget) {
-                budget - total
-            } else {
-                0.0
-            }
+            val savingsAmount = WeekSummary.savings(total, budget)
 
             val existing = weeklySavingsDao.getSavingsForWeek(week)
             if (existing == null || existing.amount != savingsAmount) {

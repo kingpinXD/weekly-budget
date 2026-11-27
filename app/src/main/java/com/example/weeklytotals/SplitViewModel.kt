@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.viewModelScope
 import com.example.weeklytotals.data.AppDatabase
+import com.example.weeklytotals.data.SplitBalance
 import com.example.weeklytotals.data.SplitCategory
 import com.example.weeklytotals.data.SplitCategoryDao
 import com.example.weeklytotals.data.SplitEntry
@@ -36,44 +37,9 @@ class SplitViewModel(application: Application) : AndroidViewModel(application) {
         syncManager.startListening()
     }
 
-    /**
-     * Compute balance from the current user's perspective.
-     * Positive = other owes me; Negative = I owe them.
-     */
-    fun computeBalance(entries: List<SplitEntry>): Double {
-        var balance = 0.0
-        for (entry in entries) {
-            val isMine = entry.createdByEmail == currentUserEmail
-            when (entry.splitType) {
-                SplitEntry.TYPE_EQUAL -> {
-                    if (isMine) balance += entry.amount / 2.0
-                    else balance -= entry.amount / 2.0
-                }
-                SplitEntry.TYPE_I_OWE -> {
-                    // "I owe" is relative to whoever created it.
-                    // If I created it: I owe the full amount → negative for me
-                    // If they created it: they owe me → positive for me
-                    if (isMine) balance -= entry.amount
-                    else balance += entry.amount
-                }
-                SplitEntry.TYPE_THEY_OWE -> {
-                    // "They owe" is relative to whoever created it.
-                    // If I created it: they owe me → positive for me
-                    // If they created it: I owe → negative for me
-                    if (isMine) balance += entry.amount
-                    else balance -= entry.amount
-                }
-                SplitEntry.TYPE_SETTLEMENT -> {
-                    // Settlement: creator paid the other person.
-                    // If I created it: I paid → positive (they owed me less now... actually settlement reduces debt)
-                    // Settlement always reduces debt: creator paid → credit to creator
-                    if (isMine) balance += entry.amount
-                    else balance -= entry.amount
-                }
-            }
-        }
-        return balance
-    }
+    /** Positive = other owes me; negative = I owe them. */
+    fun computeBalance(entries: List<SplitEntry>): Double =
+        SplitBalance.balance(entries, currentUserEmail)
 
     fun formatBalanceLabel(balance: Double): String {
         val app = getApplication<Application>()
@@ -113,11 +79,11 @@ class SplitViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun settleUp(amount: Double, comment: String) {
+    fun settleUp(amount: Double, comment: String, myBalance: Double) {
         viewModelScope.launch(Dispatchers.IO) {
             val entry = SplitEntry(
                 category = "SETTLEMENT",
-                amount = amount,
+                amount = SplitBalance.settlementAmount(amount, myBalance),
                 comment = comment,
                 splitType = SplitEntry.TYPE_SETTLEMENT,
                 createdByEmail = currentUserEmail

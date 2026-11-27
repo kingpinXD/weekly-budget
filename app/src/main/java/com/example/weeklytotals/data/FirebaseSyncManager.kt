@@ -6,6 +6,8 @@ import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.MutableData
+import com.google.firebase.database.Transaction as FirebaseTransaction
 import com.google.firebase.database.ValueEventListener
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -13,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 class FirebaseSyncManager(context: Context) {
 
@@ -107,6 +111,37 @@ class FirebaseSyncManager(context: Context) {
     fun pushTransaction(transaction: Transaction) {
         if (suppressTransactionSync) return
         val key = transaction.createdAt.toString()
+        transactionsRef.child(key).setValue(firebaseFields(transaction))
+            .addOnFailureListener { e -> Log.e(TAG, "Failed to push transaction", e) }
+    }
+
+    /**
+     * Writes [adjustment] only if nothing is stored under its key yet. The server decides, so
+     * when two phones roll over at once only one write commits. Offline, this waits for the
+     * connection. Local events are off so the listener never sees an uncommitted write.
+     * @return true if this call created the node.
+     */
+    suspend fun createAdjustmentIfAbsent(adjustment: Transaction): Boolean =
+        suspendCancellableCoroutine { cont ->
+            val fields = firebaseFields(adjustment)
+            transactionsRef.child(adjustment.createdAt.toString()).runTransaction(
+                object : FirebaseTransaction.Handler {
+                    override fun doTransaction(currentData: MutableData): FirebaseTransaction.Result {
+                        if (currentData.value != null) return FirebaseTransaction.abort()
+                        currentData.value = fields
+                        return FirebaseTransaction.success(currentData)
+                    }
+
+                    override fun onComplete(error: DatabaseError?, committed: Boolean, currentData: DataSnapshot?) {
+                        if (error != null) Log.e(TAG, "Failed to create adjustment", error.toException())
+                        cont.resume(committed)
+                    }
+                },
+                false
+            )
+        }
+
+    private fun firebaseFields(transaction: Transaction): Map<String, Any?> {
         val data = mutableMapOf<String, Any?>(
             "weekStartDate" to transaction.weekStartDate,
             "category" to transaction.category,
@@ -117,8 +152,7 @@ class FirebaseSyncManager(context: Context) {
         if (transaction.details != null) {
             data["details"] = transaction.details
         }
-        transactionsRef.child(key).setValue(data)
-            .addOnFailureListener { e -> Log.e(TAG, "Failed to push transaction", e) }
+        return data
     }
 
     fun deleteTransaction(transaction: Transaction) {

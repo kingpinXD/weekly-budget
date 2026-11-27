@@ -29,10 +29,9 @@ com.example.weeklytotals/
 ├── BudgetGaugeView.kt              # Custom circular budget gauge
 ├── PieChartView.kt                 # Custom pie chart for history
 ├── HistoryActivity.kt              # Monthly/yearly spending breakdown
-├── SettingsActivity.kt             # Budget, auto-transactions, reset
+├── PastWeeksActivity.kt            # Read-only view of the last 4 completed weeks
+├── SettingsActivity.kt             # Budget, reset
 ├── ManageCategoriesActivity.kt     # CRUD for spending categories
-├── MonitoredAppsActivity.kt        # Select apps for notification monitoring
-├── TransactionPromptActivity.kt    # Auto-detected transaction confirmation
 ├── data/
 │   ├── AppDatabase.kt              # Room database setup, migrations
 │   ├── Transaction.kt              # Transaction entity
@@ -43,11 +42,6 @@ com.example.weeklytotals/
 │   ├── BudgetPreferences.kt        # SharedPreferences wrapper
 │   ├── WeekCalculator.kt           # Saturday-based week calculations
 │   └── FirebaseSyncManager.kt      # Bidirectional Firebase sync
-├── sms/
-│   ├── SmsBroadcastReceiver.kt     # Intercepts incoming SMS
-│   └── SmsTransactionDetector.kt   # Regex-based amount extraction
-└── notification/
-    └── TransactionNotificationListenerService.kt  # App notification monitoring
 ```
 
 ---
@@ -85,10 +79,8 @@ com.example.weeklytotals/
 | budget | Double | Current weekly budget |
 | pending_budget | Double | Budget to apply next Saturday |
 | is_budget_set | Boolean | Whether setup is complete |
-| auto_transactions_enabled | Boolean | SMS/notification detection toggle |
 | total_savings | Double | Accumulated under-budget surplus |
 | last_savings_processed_week | String | Prevents double-processing savings |
-| monitored_app_packages | StringSet | Apps whose notifications are monitored |
 
 ### Firebase Realtime Database
 
@@ -148,8 +140,9 @@ Runs once at app launch via `MainViewModel.checkWeekRollover()`:
 1. Apply any pending budget change (from Settings)
 2. Calculate previous week's total spending
 3. If previous week OVER budget:
-     → Insert ADJUSTMENT transaction for the overage into current week
-     → Uses atomic insertAdjustmentIfNotExists() to prevent duplicates
+     → Build the ADJUSTMENT (Rollover.adjustment) keyed at the week start, 00:00 UTC
+     → Create it in Firebase only if that node is empty (createAdjustmentIfAbsent)
+     → Insert locally only when this phone's write committed
 4. If previous week UNDER budget:
      → Add surplus to cumulative savings
 5. Mark this week as processed (prevents double-counting)
@@ -157,37 +150,7 @@ Runs once at app launch via `MainViewModel.checkWeekRollover()`:
 
 The adjustment appears as an italicized orange entry labeled "Adjustment (over budget)".
 
-### 4. SMS Auto-Detection
-
-When enabled, incoming bank SMS messages are intercepted and parsed for transaction amounts.
-
-```
-Bank SMS received
-  → SmsBroadcastReceiver.onReceive()
-  → SmsTransactionDetector.detect(messageBody)
-       Skips: credit/refund/deposit keywords
-       Matches: purchase/debit/charged keywords + dollar amount
-       Supports: $123.45, CAD 123.45, 123,45$ (French), Amount: 123.45
-  → TransactionPromptActivity (floating dialog)
-       Shows raw message, pre-filled amount, category picker
-  → User confirms → Transaction inserted into current week
-```
-
-### 5. App Notification Monitoring
-
-Similar to SMS detection, but reads notifications from selected apps (e.g., banking apps).
-
-```
-Notification posted from a monitored app
-  → TransactionNotificationListenerService.onNotificationPosted()
-  → Extracts title + text from notification
-  → SmsTransactionDetector.detect() (same regex engine)
-  → TransactionPromptActivity if amount detected
-```
-
-Requires the user to grant "Notification access" permission in Android Settings. Monitored apps are selected in MonitoredAppsActivity.
-
-### 6. Multi-Device Sync
+### 4. Multi-Device Sync
 
 All data syncs in real-time via Firebase Realtime Database. `FirebaseSyncManager` handles bidirectional sync with suppression flags to prevent infinite loops.
 
@@ -205,7 +168,7 @@ On startup, `pushAllLocalData()` uploads everything local to Firebase, and liste
 - Deletes local entries not found in Firebase (skipped if Firebase is empty)
 - Special handling for adjustments: at most one per week, aligned by `createdAt`
 
-### 7. History & Analytics
+### 5. History & Analytics
 
 `HistoryActivity` shows spending breakdown by category with a pie chart.
 
@@ -214,7 +177,7 @@ On startup, `pushAllLocalData()` uploads everything local to Firebase, and liste
 
 Adjustment transactions are excluded from history calculations. Categories are shown with their color dot, display name, and total amount.
 
-### 8. Budget Update
+### 6. Budget Update
 
 ```
 SettingsActivity → Enter new budget → Save
@@ -225,11 +188,11 @@ SettingsActivity → Enter new budget → Save
 
 Budget changes take effect at the start of the next week, not immediately.
 
-### 9. Category Management
+### 7. Category Management
 
 `ManageCategoriesActivity` allows creating, editing, and deleting custom categories. Each category has a name, display name, and color (10 preset colors). The system `ADJUSTMENT` category cannot be modified. Changes sync to Firebase for multi-device consistency.
 
-### 10. Reset All Data
+### 8. Reset All Data
 
 From Settings, a full reset:
 - Clears all transactions and categories from Room
@@ -245,6 +208,8 @@ From Settings, a full reset:
 A week runs **Saturday to Friday**. `WeekCalculator` uses `java.time.LocalDate` with `TemporalAdjusters.previous(DayOfWeek.SATURDAY)` to compute week boundaries.
 
 ### Adjustment Deduplication
+Every phone gives a week's adjustment the same `createdAt` (`WeekCalculator.adjustmentCreatedAt`), and Firebase creates it with a transaction that aborts if the node already exists, so two phones rolling over together produce one adjustment.
+
 A race condition exists between `checkWeekRollover()` and Firebase sync at startup — both run as concurrent coroutines and can independently insert an adjustment. This is handled by:
 1. `TransactionDao.insertAdjustmentIfNotExists()` — a `@Transaction`-annotated method that atomically checks and inserts
 2. Firebase sync checks `getAdjustmentForWeek()` before inserting a remote adjustment and updates the existing local one instead of creating a duplicate
@@ -273,5 +238,6 @@ make clean     # Clean build artifacts
 |------|---------|
 | `AdjustmentTest.kt` | Adjustment deduplication, update, delete, refund behavior, transaction details (Room + Robolectric) |
 | `WeekCalculatorTest.kt` | Saturday-based week boundary calculations |
-| `SmsTransactionDetectorTest.kt` | Regex parsing for bank SMS formats |
+| `RolloverTest.kt` | Fixed adjustment key and overage amount |
+| `WeekSummaryTest.kt` | Past-week totals, savings rule, previous week list |
 | `MainActivityTest.kt` | Basic sanity checks |

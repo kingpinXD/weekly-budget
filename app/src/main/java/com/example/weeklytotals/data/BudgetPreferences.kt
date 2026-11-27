@@ -8,16 +8,6 @@ class BudgetPreferences(context: Context) {
 
     fun getBudget(): Double = FIXED_BUDGET
 
-    fun isAutoTransactionsEnabled(): Boolean {
-        return prefs.getBoolean(KEY_AUTO_TRANSACTIONS, true)
-    }
-
-    fun setAutoTransactionsEnabled(enabled: Boolean) {
-        prefs.edit()
-            .putBoolean(KEY_AUTO_TRANSACTIONS, enabled)
-            .apply()
-    }
-
     fun getTotalSavings(): Double {
         return Double.fromBits(prefs.getLong(KEY_TOTAL_SAVINGS, (0.0).toRawBits()))
     }
@@ -49,16 +39,6 @@ class BudgetPreferences(context: Context) {
             .apply()
     }
 
-    fun getMonitoredApps(): Set<String> {
-        return prefs.getStringSet(KEY_MONITORED_APPS, emptySet()) ?: emptySet()
-    }
-
-    fun setMonitoredApps(packages: Set<String>) {
-        prefs.edit()
-            .putStringSet(KEY_MONITORED_APPS, packages)
-            .apply()
-    }
-
     fun getInputCurrency(): String {
         return prefs.getString(KEY_INPUT_CURRENCY, "CAD") ?: "CAD"
     }
@@ -80,11 +60,9 @@ class BudgetPreferences(context: Context) {
 
     companion object {
         const val FIXED_BUDGET = 650.0
-        private const val KEY_AUTO_TRANSACTIONS = "auto_transactions_enabled"
         private const val KEY_TOTAL_SAVINGS = "total_savings"
         private const val KEY_LAST_SAVINGS_WEEK = "last_savings_processed_week"
         private const val KEY_SAVINGS_BOOTSTRAP_DONE = "savings_bootstrap_done"
-        private const val KEY_MONITORED_APPS = "monitored_app_packages"
         private const val KEY_INPUT_CURRENCY = "input_currency"
         val CURRENCY_RATES = mapOf(
             "CAD" to 1.0,

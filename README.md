@@ -12,7 +12,6 @@ A simple Android app for tracking weekly spending against a budget. Designed for
 - **Two-user sync** — Firebase Realtime Database syncs transactions, categories, and budget across two devices in real time
 - **Google Sign-In** — Whitelisted email authentication (no passwords to remember)
 - **Spending history** — Pie chart breakdowns by month or year
-- **SMS transaction detection** — Optional auto-detect bank SMS notifications and prompt to add the transaction
 - **Reset** — Clear all data locally and across synced devices from Settings
 
 ## Setup

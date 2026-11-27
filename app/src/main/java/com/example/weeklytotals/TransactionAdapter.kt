@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.weeklytotals.data.Transaction
+import com.example.weeklytotals.util.EntryTime
 
 class TransactionAdapter(
     private val onItemClick: (Transaction) -> Unit,
@@ -30,6 +31,7 @@ class TransactionAdapter(
         val colorDot: View = itemView.findViewById(R.id.viewColorDot)
         val textCategory: TextView = itemView.findViewById(R.id.textViewCategory)
         val textDetails: TextView = itemView.findViewById(R.id.textViewDetails)
+        val textTime: TextView = itemView.findViewById(R.id.textViewTime)
         val textAmount: TextView = itemView.findViewById(R.id.textViewAmount)
     }
 
@@ -43,22 +45,23 @@ class TransactionAdapter(
         val transaction = getItem(position)
         val isRefund = transaction.category == "REFUND"
 
+        val context = holder.itemView.context
+        val textColor: Int
         if (transaction.isAdjustment) {
-            holder.textCategory.text = holder.itemView.context.getString(R.string.adjustment_label)
-            holder.textCategory.setTypeface(null, Typeface.ITALIC)
-            holder.textCategory.setTextColor(Color.parseColor("#FF6600"))
-            holder.textAmount.setTextColor(Color.parseColor("#FF6600"))
+            holder.textCategory.text = context.getString(R.string.adjustment_label)
+            holder.textCategory.typeface = Typeface.create(MEDIUM_FONT, Typeface.ITALIC)
+            textColor = context.getColor(R.color.adjustment)
         } else if (isRefund) {
             holder.textCategory.text = categoryDisplayNames[transaction.category] ?: "Refund"
-            holder.textCategory.setTypeface(null, Typeface.BOLD)
-            holder.textCategory.setTextColor(Color.parseColor("#009688"))
-            holder.textAmount.setTextColor(Color.parseColor("#009688"))
+            holder.textCategory.typeface = Typeface.create(MEDIUM_FONT, Typeface.NORMAL)
+            textColor = context.getColor(R.color.refund)
         } else {
             holder.textCategory.text = categoryDisplayNames[transaction.category] ?: transaction.category
-            holder.textCategory.setTypeface(null, Typeface.BOLD)
-            holder.textCategory.setTextColor(Color.parseColor("#212121"))
-            holder.textAmount.setTextColor(Color.parseColor("#212121"))
+            holder.textCategory.typeface = Typeface.create(MEDIUM_FONT, Typeface.NORMAL)
+            textColor = context.getColor(R.color.textRow)
         }
+        holder.textCategory.setTextColor(textColor)
+        holder.textAmount.setTextColor(textColor)
 
         // Set color dot
         val colorHex = categoryColors[transaction.category]
@@ -84,6 +87,13 @@ class TransactionAdapter(
             holder.textDetails.visibility = View.GONE
         }
 
+        if (transaction.isAdjustment) {
+            holder.textTime.visibility = View.GONE
+        } else {
+            holder.textTime.text = EntryTime.format(context, transaction.createdAt)
+            holder.textTime.visibility = View.VISIBLE
+        }
+
         holder.itemView.setOnClickListener {
             onItemClick(transaction)
         }
@@ -92,6 +102,10 @@ class TransactionAdapter(
             onItemLongClick(transaction)
             true
         }
+    }
+
+    private companion object {
+        const val MEDIUM_FONT = "sans-serif-medium"
     }
 
     private class TransactionDiffCallback : DiffUtil.ItemCallback<Transaction>() {

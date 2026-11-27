@@ -58,7 +58,7 @@ class SplitSettingsActivity : AppCompatActivity() {
                     val row = TextView(this@SplitSettingsActivity).apply {
                         text = String.format(
                             "$%.2f — %s (%s)",
-                            entry.amount,
+                            Math.abs(entry.amount),
                             entry.comment,
                             dateFormat.format(Date(entry.createdAt))
                         )

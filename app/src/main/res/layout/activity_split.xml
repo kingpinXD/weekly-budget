@@ -22,8 +22,9 @@
             android:layout_height="40dp"
             android:layout_alignParentEnd="true"
             android:layout_alignParentTop="true"
+            android:padding="8dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_menu_manage"
+            android:src="@drawable/ic_settings"
             android:contentDescription="@string/settings"
             app:tint="@color/textOnDark" />
 
@@ -33,10 +34,8 @@
             android:layout_height="wrap_content"
             android:layout_centerHorizontal="true"
             android:text="@string/split_title"
-            android:textColor="@color/textOnDark"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.03" />
+            android:textAppearance="@style/TextAppearance.App.Title"
+            android:textColor="@color/textOnDark" />
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -68,10 +67,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="16dp"
-        android:layout_marginTop="-16dp"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="6dp"
-        app:cardBackgroundColor="@color/surface">
+        android:layout_marginTop="-16dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -92,9 +88,9 @@
                     android:layout_height="48dp"
                     android:layout_weight="1"
                     android:layout_marginEnd="8dp"
-                    android:background="@drawable/rounded_input_bg"
+                    android:background="@drawable/spinner_bg"
                     android:paddingStart="12dp"
-                    android:paddingEnd="12dp" />
+                    android:paddingEnd="40dp" />
 
                 <EditText
                     android:id="@+id/editTextSplitAmount"
@@ -104,7 +100,7 @@
                     android:hint="@string/amount_hint"
                     android:inputType="numberDecimal"
                     android:maxLines="1"
-                    android:background="@drawable/rounded_input_bg"
+                    android:background="@drawable/input_field_bg"
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp"
                     android:textSize="15sp" />
@@ -115,15 +111,15 @@
             <EditText
                 android:id="@+id/editTextSplitComment"
                 android:layout_width="match_parent"
-                android:layout_height="40dp"
+                android:layout_height="48dp"
                 android:hint="@string/split_comment_hint"
                 android:inputType="text"
                 android:maxLines="1"
-                android:background="@drawable/rounded_input_bg"
+                android:background="@drawable/input_field_bg"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
                 android:layout_marginTop="8dp"
-                android:textSize="13sp" />
+                android:textSize="15sp" />
 
             <!-- Three split buttons -->
             <LinearLayout
@@ -136,45 +132,42 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonSplitEqual"
                     android:layout_width="0dp"
-                    android:layout_height="42dp"
+                    android:layout_height="44dp"
                     android:layout_weight="1"
                     android:text="@string/split_equal"
-                    android:textSize="11sp"
-                    app:cornerRadius="10dp"
+                    android:textSize="14sp"
                     android:padding="0dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:layout_marginEnd="4dp"
-                    app:backgroundTint="#6C63FF" />
+                    app:backgroundTint="@color/primary" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonIOwe"
                     android:layout_width="0dp"
-                    android:layout_height="42dp"
+                    android:layout_height="44dp"
                     android:layout_weight="1"
                     android:text="@string/split_i_owe"
-                    android:textSize="11sp"
-                    app:cornerRadius="10dp"
+                    android:textSize="14sp"
                     android:padding="0dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:layout_marginStart="4dp"
                     android:layout_marginEnd="4dp"
-                    app:backgroundTint="#F44336" />
+                    app:backgroundTint="@color/negative" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonTheyOwe"
                     android:layout_width="0dp"
-                    android:layout_height="42dp"
+                    android:layout_height="44dp"
                     android:layout_weight="1"
                     android:text="@string/split_they_owe"
-                    android:textSize="11sp"
-                    app:cornerRadius="10dp"
+                    android:textSize="14sp"
                     android:padding="0dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:layout_marginStart="4dp"
-                    app:backgroundTint="#4CAF50" />
+                    app:backgroundTint="@color/positive" />
 
             </LinearLayout>
 
@@ -219,8 +212,7 @@
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="4dp"
         android:text="@string/split_settle_up"
-        app:cornerRadius="12dp"
-        app:backgroundTint="#009688"
+        app:backgroundTint="@color/refund"
         android:textColor="@color/onPrimary"
         android:visibility="gone" />
 

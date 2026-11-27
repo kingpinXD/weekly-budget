@@ -21,6 +21,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE weekStartDate = :weekStart ORDER BY createdAt DESC")
     fun getTransactionsForWeek(weekStart: String): LiveData<List<Transaction>>
 
+    @Query("SELECT * FROM transactions WHERE weekStartDate IN (:weekStarts) ORDER BY createdAt DESC")
+    suspend fun getTransactionsForWeeks(weekStarts: List<String>): List<Transaction>
+
     @Query("SELECT COALESCE(SUM(amount), 0.0) FROM transactions WHERE weekStartDate = :weekStart")
     fun getTotalForWeek(weekStart: String): LiveData<Double>
 

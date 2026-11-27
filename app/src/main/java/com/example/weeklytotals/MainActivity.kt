@@ -1,8 +1,6 @@
 package com.example.weeklytotals
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageButton
@@ -11,11 +9,9 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.weeklytotals.data.BudgetPreferences
@@ -31,16 +27,6 @@ class MainActivity : AppCompatActivity() {
 
     private var userCategories: List<CategoryEntity> = emptyList()
     private var categoryColors: Map<String, String> = emptyMap()
-
-    private val smsPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (!isGranted) {
-            val prefs = BudgetPreferences(this)
-            prefs.setAutoTransactionsEnabled(false)
-            Toast.makeText(this, R.string.sms_permission_required, Toast.LENGTH_LONG).show()
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -157,26 +143,12 @@ class MainActivity : AppCompatActivity() {
                 else -> false
             }
         }
-
-        // Request SMS permission if auto-transactions is enabled
-        requestSmsPermissionIfNeeded()
     }
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         // Re-select weekly tab when returning via REORDER_TO_FRONT
         findViewById<BottomNavigationView>(R.id.bottomNavigation)?.selectedItemId = R.id.nav_weekly
-    }
-
-    private fun requestSmsPermissionIfNeeded() {
-        val prefs = BudgetPreferences(this)
-        if (!prefs.isAutoTransactionsEnabled()) return
-
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
-        }
     }
 
     private fun showEditDialog(transaction: Transaction) {

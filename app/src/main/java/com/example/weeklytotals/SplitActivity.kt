@@ -173,7 +173,7 @@ class SplitActivity : AppCompatActivity() {
                     return@setPositiveButton
                 }
 
-                viewModel.settleUp(amount, comment)
+                viewModel.settleUp(amount, comment, currentBalance)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -203,7 +203,7 @@ class SplitActivity : AppCompatActivity() {
 
         val editAmount = EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
-            setText(String.format("%.2f", entry.amount))
+            setText(String.format("%.2f", Math.abs(entry.amount)))
             selectAll()
         }
 
@@ -237,7 +237,7 @@ class SplitActivity : AppCompatActivity() {
                 viewModel.updateEntry(
                     entry.copy(
                         category = newCategory,
-                        amount = newAmount,
+                        amount = if (entry.amount < 0) -newAmount else newAmount,
                         comment = newComment
                     )
                 )
