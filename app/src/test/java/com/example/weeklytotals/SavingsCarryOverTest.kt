@@ -335,6 +335,69 @@ class SavingsCarryOverTest {
         assertEquals(550.0, weeklySavingsDao.getTotalSavingsSync(), 0.01)
     }
 
+    // ── Spend (negative-amount) entries ──────────────────────────────────
+    //
+    // The `weekly_savings` table doubles as a withdrawals ledger: a synthetic
+    // row with a non-week key (e.g. "spend-2026-05-05") and a negative
+    // `amount` records money taken out of the running savings pot. The total
+    // shown in Settings is just SUM(amount), so a -900 row should subtract
+    // cleanly. These tests pin the contract so a future schema change to an
+    // unsigned type would fail loudly here instead of silently rejecting the
+    // spend on the device.
+
+    @Test
+    fun `negative savings amount round-trips through dao`() = runTest {
+        val spend = WeeklySavings(weekStartDate = "tv-2026-05-05", amount = -900.0)
+        weeklySavingsDao.upsert(spend)
+
+        val stored = weeklySavingsDao.getSavingsForWeek("tv-2026-05-05")
+        assertNotNull(stored)
+        assertEquals(-900.0, stored!!.amount, 0.0001)
+    }
+
+    @Test
+    fun `total savings subtracts negative spend rows`() = runTest {
+        weeklySavingsDao.upsert(WeeklySavings(weekStartDate = week1Start, amount = 1000.0))
+        weeklySavingsDao.upsert(WeeklySavings(weekStartDate = week2Start, amount = 500.0))
+        weeklySavingsDao.upsert(WeeklySavings(weekStartDate = "tv-2026-05-05", amount = -900.0))
+
+        // 1000 + 500 - 900 = 600
+        assertEquals(600.0, weeklySavingsDao.getTotalSavingsSync(), 0.0001)
+    }
+
+    @Test
+    fun `total can go negative when spend exceeds savings`() = runTest {
+        weeklySavingsDao.upsert(WeeklySavings(weekStartDate = week1Start, amount = 100.0))
+        weeklySavingsDao.upsert(WeeklySavings(weekStartDate = "tv-2026-05-05", amount = -900.0))
+
+        assertEquals(-800.0, weeklySavingsDao.getTotalSavingsSync(), 0.0001)
+    }
+
+    @Test
+    fun `multiple spend rows accumulate`() = runTest {
+        weeklySavingsDao.upsert(WeeklySavings(weekStartDate = week1Start, amount = 2000.0))
+        weeklySavingsDao.upsert(WeeklySavings(weekStartDate = "tv-2026-05-05", amount = -900.0))
+        weeklySavingsDao.upsert(WeeklySavings(weekStartDate = "tv-2026-05-12", amount = -150.0))
+
+        // 2000 - 900 - 150 = 950
+        assertEquals(950.0, weeklySavingsDao.getTotalSavingsSync(), 0.0001)
+    }
+
+    @Test
+    fun `repeated upsert of same spend key is idempotent`() = runTest {
+        weeklySavingsDao.upsert(WeeklySavings(weekStartDate = week1Start, amount = 1000.0))
+
+        // Simulate the sync listener firing multiple times (or push-all loops re-pushing)
+        // — same key, same value. Total must not drift.
+        repeat(5) {
+            weeklySavingsDao.upsert(WeeklySavings(weekStartDate = "tv-2026-05-05", amount = -900.0))
+        }
+
+        val all = weeklySavingsDao.getAllSavingsSync().filter { it.weekStartDate == "tv-2026-05-05" }
+        assertEquals("only one row per primary key", 1, all.size)
+        assertEquals(100.0, weeklySavingsDao.getTotalSavingsSync(), 0.0001)
+    }
+
     // ── Helper ────────────────────────────────────────────────────────────
 
     private fun getAllLocalTransactions(): List<Transaction> {
