@@ -18,6 +18,7 @@ import com.example.weeklytotals.data.WeekCalculator
 import com.example.weeklytotals.data.WeekSummary
 import com.example.weeklytotals.data.WeeklySavings
 import com.example.weeklytotals.data.WeeklySavingsDao
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -30,6 +31,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val weekCalculator = WeekCalculator()
     private val budgetPreferences = BudgetPreferences(application)
     private val syncManager = FirebaseSyncManager.getInstance(application)
+    private val currentUserEmail: String? = FirebaseAuth.getInstance().currentUser?.email
 
     val weekStartDate: String = weekCalculator.getCurrentWeekStart()
     val weekName: String = weekCalculator.getWeekName(weekStartDate)
@@ -58,7 +60,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 weekStartDate = weekStartDate,
                 category = categoryName,
                 amount = effectiveAmount,
-                details = details?.takeIf { it.isNotBlank() }
+                details = details?.takeIf { it.isNotBlank() },
+                createdByEmail = currentUserEmail
             )
             dao.insert(transaction)
             syncManager.pushTransaction(transaction)
@@ -143,7 +146,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun getAllLocalTransactions(): List<Transaction> {
         val db = AppDatabase.getInstance(getApplication())
         val cursor = db.openHelper.readableDatabase.query(
-            "SELECT id, weekStartDate, category, amount, isAdjustment, createdAt, details FROM transactions"
+            "SELECT id, weekStartDate, category, amount, isAdjustment, createdAt, details, createdByEmail FROM transactions"
         )
         val results = mutableListOf<Transaction>()
         while (cursor.moveToNext()) {
@@ -155,7 +158,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     amount = cursor.getDouble(3),
                     isAdjustment = cursor.getInt(4) == 1,
                     createdAt = cursor.getLong(5),
-                    details = if (cursor.isNull(6)) null else cursor.getString(6)
+                    details = if (cursor.isNull(6)) null else cursor.getString(6),
+                    createdByEmail = if (cursor.isNull(7)) null else cursor.getString(7)
                 )
             )
         }

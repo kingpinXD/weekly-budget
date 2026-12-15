@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import com.example.weeklytotals.data.Users
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -17,11 +18,6 @@ class LoginActivity : AppCompatActivity() {
 
     private lateinit var auth: FirebaseAuth
     private lateinit var googleSignInClient: GoogleSignInClient
-
-    private val allowedEmails = setOf(
-        "sar.anwesha@gmail.com",
-        "tanmay.bhattacharya.smit@gmail.com"
-    )
 
     private val signInLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -42,7 +38,7 @@ class LoginActivity : AppCompatActivity() {
 
         // If already signed in with a whitelisted email, skip login
         val currentUser = auth.currentUser
-        if (currentUser != null && currentUser.email in allowedEmails) {
+        if (currentUser != null && currentUser.email in Users.allowedEmails) {
             goToMain()
             return
         }
@@ -67,7 +63,7 @@ class LoginActivity : AppCompatActivity() {
             .addOnCompleteListener(this) { task ->
                 if (task.isSuccessful) {
                     val user = auth.currentUser
-                    if (user?.email in allowedEmails) {
+                    if (user?.email in Users.allowedEmails) {
                         goToMain()
                     } else {
                         auth.signOut()

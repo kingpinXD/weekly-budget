@@ -53,7 +53,7 @@ class SplitAdapter(
 
         // Comment
         holder.textComment.text = entry.comment
-        holder.textTime.text = EntryTime.format(context, entry.createdAt)
+        holder.textTime.text = EntryTime.withCreator(EntryTime.format(context, entry.createdAt), entry.createdByEmail)
 
         // Color dot
         val colorHex = categoryColors[entry.category]

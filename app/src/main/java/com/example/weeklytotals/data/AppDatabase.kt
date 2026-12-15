@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Transaction::class, CategoryEntity::class, WeeklySavings::class, SplitEntry::class, SplitCategory::class], version = 6, exportSchema = false)
+@Database(entities = [Transaction::class, CategoryEntity::class, WeeklySavings::class, SplitEntry::class, SplitCategory::class], version = 7, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun categoryDao(): CategoryDao
@@ -97,6 +97,12 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE transactions ADD COLUMN createdByEmail TEXT DEFAULT NULL")
+            }
+        }
+
         private fun seedDefaultSplitCategories(db: SupportSQLiteDatabase) {
             db.execSQL("INSERT INTO split_categories (name, displayName, color, isSystem) VALUES ('CREDIT_CARD', 'Credit Card', '#2196F3', 0)")
             db.execSQL("INSERT INTO split_categories (name, displayName, color, isSystem) VALUES ('TRAVEL', 'Travel', '#9C27B0', 0)")
@@ -140,7 +146,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "weekly_totals.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)

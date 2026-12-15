@@ -11,5 +11,6 @@ data class Transaction(
     val amount: Double,
     val isAdjustment: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-    val details: String? = null
+    val details: String? = null,
+    val createdByEmail: String? = null
 )

@@ -141,20 +141,6 @@ class FirebaseSyncManager(context: Context) {
             )
         }
 
-    private fun firebaseFields(transaction: Transaction): Map<String, Any?> {
-        val data = mutableMapOf<String, Any?>(
-            "weekStartDate" to transaction.weekStartDate,
-            "category" to transaction.category,
-            "amount" to transaction.amount,
-            "isAdjustment" to transaction.isAdjustment,
-            "createdAt" to transaction.createdAt
-        )
-        if (transaction.details != null) {
-            data["details"] = transaction.details
-        }
-        return data
-    }
-
     fun deleteTransaction(transaction: Transaction) {
         if (suppressTransactionSync) return
         val key = transaction.createdAt.toString()
@@ -176,96 +162,46 @@ class FirebaseSyncManager(context: Context) {
     }
 
     private suspend fun syncTransactionsFromFirebase(snapshot: DataSnapshot) {
-        // Build a set of createdAt timestamps from Firebase
-        val remoteTransactions = mutableMapOf<Long, Map<String, Any?>>()
-        for (child in snapshot.children) {
-            val createdAt = when (val raw = child.child("createdAt").value) {
-                is Long -> raw
-                is Double -> raw.toLong()
-                else -> continue
-            }
-            remoteTransactions[createdAt] = mapOf(
-                "weekStartDate" to (child.child("weekStartDate").value as? String ?: continue),
-                "category" to (child.child("category").value as? String ?: continue),
-                "amount" to (child.child("amount").value?.let { toDouble(it) } ?: continue),
-                "isAdjustment" to (child.child("isAdjustment").value as? Boolean ?: false),
-                "createdAt" to createdAt,
-                "details" to (child.child("details").value as? String)
-            )
-        }
+        val remoteTransactions = snapshot.children
+            .mapNotNull { child -> (child.value as? Map<*, *>)?.let(::parseRemoteTransaction) }
+            .associateBy { it.createdAt }
 
         // Get all local transactions across all weeks using a raw query
         val localTransactions = getAllLocalTransactions()
         val localByCreatedAt = localTransactions.associateBy { it.createdAt }
 
         // Insert or update transactions from Firebase that are missing or different locally
-        for ((createdAt, data) in remoteTransactions) {
+        for ((createdAt, remote) in remoteTransactions) {
             val local = localByCreatedAt[createdAt]
-            val weekStartDate = data["weekStartDate"] as String
-            val category = data["category"] as String
-            val amount = data["amount"] as Double
-            val isAdjustment = data["isAdjustment"] as Boolean
-            val details = data["details"] as? String
 
             if (local == null) {
-                if (isAdjustment) {
-                    val existingAdjustment = transactionDao.getAdjustmentForWeek(weekStartDate)
+                if (remote.isAdjustment) {
+                    val existingAdjustment = transactionDao.getAdjustmentForWeek(remote.weekStartDate)
                     if (existingAdjustment != null) {
                         transactionDao.update(
                             existingAdjustment.copy(
-                                amount = amount,
+                                amount = remote.amount,
                                 createdAt = createdAt
                             )
                         )
                     } else {
-                        transactionDao.insert(
-                            Transaction(
-                                weekStartDate = weekStartDate,
-                                category = category,
-                                amount = amount,
-                                isAdjustment = isAdjustment,
-                                createdAt = createdAt,
-                                details = details
-                            )
-                        )
+                        transactionDao.insert(remote)
                     }
                 } else {
                     if (transactionDao.countByCreatedAt(createdAt) == 0) {
-                        transactionDao.insert(
-                            Transaction(
-                                weekStartDate = weekStartDate,
-                                category = category,
-                                amount = amount,
-                                isAdjustment = isAdjustment,
-                                createdAt = createdAt,
-                                details = details
-                            )
-                        )
+                        transactionDao.insert(remote)
                     }
                 }
-            } else if (local.weekStartDate != weekStartDate ||
-                local.category != category ||
-                local.amount != amount ||
-                local.isAdjustment != isAdjustment ||
-                local.details != details
-            ) {
-                transactionDao.update(
-                    local.copy(
-                        weekStartDate = weekStartDate,
-                        category = category,
-                        amount = amount,
-                        isAdjustment = isAdjustment,
-                        details = details
-                    )
-                )
+            } else {
+                updatedFromRemote(local, remote)?.let { transactionDao.update(it) }
             }
         }
 
         // Collect weeks that have adjustments in Firebase, so we don't
         // accidentally delete a local adjustment whose createdAt was just re-aligned.
         val remoteAdjustmentWeeks = remoteTransactions.values
-            .filter { it["isAdjustment"] as? Boolean == true }
-            .mapTo(mutableSetOf()) { it["weekStartDate"] as String }
+            .filter { it.isAdjustment }
+            .mapTo(mutableSetOf()) { it.weekStartDate }
 
         // Delete local transactions that are not in Firebase
         // Skip if Firebase is empty — avoids race condition on first sync / fresh DB
@@ -285,7 +221,7 @@ class FirebaseSyncManager(context: Context) {
 
     private fun getAllLocalTransactions(): List<Transaction> {
         val cursor = appDb.openHelper.readableDatabase.query(
-            "SELECT id, weekStartDate, category, amount, isAdjustment, createdAt, details FROM transactions"
+            "SELECT id, weekStartDate, category, amount, isAdjustment, createdAt, details, createdByEmail FROM transactions"
         )
         val results = mutableListOf<Transaction>()
         while (cursor.moveToNext()) {
@@ -297,7 +233,8 @@ class FirebaseSyncManager(context: Context) {
                     amount = cursor.getDouble(3),
                     isAdjustment = cursor.getInt(4) == 1,
                     createdAt = cursor.getLong(5),
-                    details = if (cursor.isNull(6)) null else cursor.getString(6)
+                    details = if (cursor.isNull(6)) null else cursor.getString(6),
+                    createdByEmail = if (cursor.isNull(7)) null else cursor.getString(7)
                 )
             )
         }
@@ -507,17 +444,66 @@ class FirebaseSyncManager(context: Context) {
                 onComplete?.invoke()
             }
     }
+}
 
-    // ── Utility ─────────────────────────────────────────────────────────
+internal fun firebaseFields(transaction: Transaction): Map<String, Any?> {
+    val data = mutableMapOf<String, Any?>(
+        "weekStartDate" to transaction.weekStartDate,
+        "category" to transaction.category,
+        "amount" to transaction.amount,
+        "isAdjustment" to transaction.isAdjustment,
+        "createdAt" to transaction.createdAt
+    )
+    if (transaction.details != null) {
+        data["details"] = transaction.details
+    }
+    if (transaction.createdByEmail != null) {
+        data["createdByEmail"] = transaction.createdByEmail
+    }
+    return data
+}
 
-    private fun toDouble(value: Any): Double {
-        return when (value) {
-            is Double -> value
-            is Long -> value.toDouble()
-            is Float -> value.toDouble()
-            is Int -> value.toDouble()
-            is String -> value.toDoubleOrNull() ?: 0.0
-            else -> 0.0
-        }
+/** Reads one Firebase transaction node; null when a required field is missing. */
+internal fun parseRemoteTransaction(fields: Map<*, *>): Transaction? {
+    val createdAt = when (val raw = fields["createdAt"]) {
+        is Long -> raw
+        is Double -> raw.toLong()
+        else -> return null
+    }
+    return Transaction(
+        weekStartDate = fields["weekStartDate"] as? String ?: return null,
+        category = fields["category"] as? String ?: return null,
+        amount = fields["amount"]?.let { toDouble(it) } ?: return null,
+        isAdjustment = fields["isAdjustment"] as? Boolean ?: false,
+        createdAt = createdAt,
+        details = fields["details"] as? String,
+        createdByEmail = fields["createdByEmail"] as? String
+    )
+}
+
+/**
+ * The local row with the remote values applied, or null when nothing changed.
+ * A missing remote creator never clears the local one: older app versions do not write it.
+ */
+internal fun updatedFromRemote(local: Transaction, remote: Transaction): Transaction? {
+    val updated = local.copy(
+        weekStartDate = remote.weekStartDate,
+        category = remote.category,
+        amount = remote.amount,
+        isAdjustment = remote.isAdjustment,
+        details = remote.details,
+        createdByEmail = remote.createdByEmail ?: local.createdByEmail
+    )
+    return updated.takeIf { it != local }
+}
+
+private fun toDouble(value: Any): Double {
+    return when (value) {
+        is Double -> value
+        is Long -> value.toDouble()
+        is Float -> value.toDouble()
+        is Int -> value.toDouble()
+        is String -> value.toDoubleOrNull() ?: 0.0
+        else -> 0.0
     }
 }

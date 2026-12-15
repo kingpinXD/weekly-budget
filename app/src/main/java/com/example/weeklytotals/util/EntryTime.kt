@@ -5,6 +5,7 @@ import android.icu.text.DisplayContext
 import android.icu.text.RelativeDateTimeFormatter
 import android.icu.util.ULocale
 import android.text.format.DateFormat
+import com.example.weeklytotals.data.Users
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -37,6 +38,10 @@ object EntryTime {
         val time = pattern(locale, timeZone, if (is24h) "Hmm" else "hmma").format(Date(createdAt))
         return "$day · $time"
     }
+
+    /** Appends who added the entry, e.g. "Today · 4:00 PM · Anu"; unknown creators add nothing. */
+    fun withCreator(time: String, createdByEmail: String?): String =
+        Users.nameFor(createdByEmail)?.let { "$time · $it" } ?: time
 
     private fun startOfDay(millis: Long, timeZone: TimeZone): Calendar =
         Calendar.getInstance(timeZone).apply {

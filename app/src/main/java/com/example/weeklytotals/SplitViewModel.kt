@@ -11,6 +11,7 @@ import com.example.weeklytotals.data.SplitCategoryDao
 import com.example.weeklytotals.data.SplitEntry
 import com.example.weeklytotals.data.SplitEntryDao
 import com.example.weeklytotals.data.SplitSyncManager
+import com.example.weeklytotals.data.Users
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -23,7 +24,7 @@ class SplitViewModel(application: Application) : AndroidViewModel(application) {
 
     val currentUserEmail: String = FirebaseAuth.getInstance().currentUser?.email ?: ""
 
-    val otherUserName: String = if (currentUserEmail == "sar.anwesha@gmail.com") "Tanu" else "Anu"
+    val otherUserName: String = Users.otherName(currentUserEmail)
 
     val entries: LiveData<List<SplitEntry>>
     val categories: LiveData<List<SplitCategory>>

@@ -90,7 +90,7 @@ class TransactionAdapter(
         if (transaction.isAdjustment) {
             holder.textTime.visibility = View.GONE
         } else {
-            holder.textTime.text = EntryTime.format(context, transaction.createdAt)
+            holder.textTime.text = EntryTime.withCreator(EntryTime.format(context, transaction.createdAt), transaction.createdByEmail)
             holder.textTime.visibility = View.VISIBLE
         }
 
